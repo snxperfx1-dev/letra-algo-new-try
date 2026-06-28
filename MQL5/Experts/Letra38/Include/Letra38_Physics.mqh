@@ -441,29 +441,13 @@ public:
    {
       if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
          return NULL;
-      return &m_engines[tfIdx];
+      return GetPointer(m_engines[tfIdx]);
    }
    
    //--- Get the primary execution timeframe (M5) physics
    CPhysicsEngine* GetPrimary()
    {
-      return &m_engines[TF_IDX_M5];
-   }
-   
-   //--- Get physics state for a timeframe
-   SPhysicsState* GetState(int tfIdx)
-   {
-      if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
-         return NULL;
-      return &m_engines[tfIdx].State;
-   }
-   
-   //--- Get observation scores for a timeframe
-   SObservationScores* GetObsScores(int tfIdx)
-   {
-      if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
-         return NULL;
-      return &m_engines[tfIdx].ObsScores;
+      return GetPointer(m_engines[TF_IDX_M5]);
    }
 };
 
@@ -646,10 +630,10 @@ public:
    }
    
    //--- Get TF1 engine
-   CHTFBeliefEngine* GetTF1() { return &m_tf1Engine; }
+   CHTFBeliefEngine* GetTF1() { return GetPointer(m_tf1Engine); }
    
    //--- Get TF2 engine
-   CHTFBeliefEngine* GetTF2() { return &m_tf2Engine; }
+   CHTFBeliefEngine* GetTF2() { return GetPointer(m_tf2Engine); }
 };
 
 //+------------------------------------------------------------------+

@@ -1,7 +1,7 @@
 //+------------------------------------------------------------------+
 //| Letra38_Full.mq5 - COMPLETE Letra 38 MT5 Expert Advisor          |
 //| All engines merged into single file for direct MT5 compilation   |
-//| 6000+ lines - Full Recursive Curve Ownership Architecture        |
+//| Full Recursive Curve Ownership Architecture - 6000+ lines        |
 //+------------------------------------------------------------------+
 #property copyright   "Letra38"
 #property version     "38.00"
@@ -146,8 +146,29 @@ enum ENUM_FRZ_STATUS
 //| CONSTANTS                                                         |
 //+------------------------------------------------------------------+
 
+// Constants as enums (MQL5 requires integral constants for switch/case and array sizes)
+enum ENUM_CONSTANTS
+{
+   MAX_PIVOT_HISTORY     = 150,
+   MAX_FU_BLOCKS         = 50,
+   MAX_FRZ_ZONES         = 50,
+   MAX_WAVE_REGISTRY     = 50,
+   MAX_DELIVERY_REGISTRY = 50,
+   MAX_PRED_OUTCOMES     = 100,
+   MAX_ENTRY_CYCLES      = 4,
+   NUM_FIXED_TIMEFRAMES  = 6
+};
 
 // Fixed timeframe indices
+enum ENUM_TF_INDEX
+{
+   TF_IDX_M1   = 0,
+   TF_IDX_M3   = 1,
+   TF_IDX_M5   = 2,
+   TF_IDX_M15  = 3,
+   TF_IDX_H1   = 4,
+   TF_IDX_H4   = 5
+};
 
 //+------------------------------------------------------------------+
 //| STRUCTURES                                                        |
@@ -1462,29 +1483,13 @@ public:
    {
       if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
          return NULL;
-      return &m_engines[tfIdx];
+      return GetPointer(m_engines[tfIdx]);
    }
    
    //--- Get the primary execution timeframe (M5) physics
    CPhysicsEngine* GetPrimary()
    {
-      return &m_engines[TF_IDX_M5];
-   }
-   
-   //--- Get physics state for a timeframe
-   SPhysicsState* GetState(int tfIdx)
-   {
-      if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
-         return NULL;
-      return &m_engines[tfIdx].State;
-   }
-   
-   //--- Get observation scores for a timeframe
-   SObservationScores* GetObsScores(int tfIdx)
-   {
-      if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
-         return NULL;
-      return &m_engines[tfIdx].ObsScores;
+      return GetPointer(m_engines[TF_IDX_M5]);
    }
 };
 
@@ -1667,10 +1672,10 @@ public:
    }
    
    //--- Get TF1 engine
-   CHTFBeliefEngine* GetTF1() { return &m_tf1Engine; }
+   CHTFBeliefEngine* GetTF1() { return GetPointer(m_tf1Engine); }
    
    //--- Get TF2 engine
-   CHTFBeliefEngine* GetTF2() { return &m_tf2Engine; }
+   CHTFBeliefEngine* GetTF2() { return GetPointer(m_tf2Engine); }
 };
 
 //+------------------------------------------------------------------+
@@ -2058,10 +2063,10 @@ public:
    }
    
    //--- Get the standard pivot detector
-   CPivotDetector* GetPivotDetector() { return &m_pivotDetector; }
+   CPivotDetector* GetPivotDetector() { return GetPointer(m_pivotDetector); }
    
    //--- Get the structure pivot detector
-   CPivotDetector* GetStructDetector() { return &m_structDetector; }
+   CPivotDetector* GetStructDetector() { return GetPointer(m_structDetector); }
 };
 
 //+------------------------------------------------------------------+
@@ -2237,7 +2242,7 @@ public:
    {
       if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
          return NULL;
-      return &m_engines[tfIdx];
+      return GetPointer(m_engines[tfIdx]);
    }
    
    //--- Get impulse detector
@@ -2245,11 +2250,11 @@ public:
    {
       if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
          return NULL;
-      return &m_impulses[tfIdx];
+      return GetPointer(m_impulses[tfIdx]);
    }
    
    //--- Get primary (M5) structure
-   CStructureEngine* GetPrimary() { return &m_engines[TF_IDX_M5]; }
+   CStructureEngine* GetPrimary() { return GetPointer(m_engines[TF_IDX_M5]); }
    
    //--- Compute fractal stack alignment from all fixed layers
    void CalcFractalStack(double currentClose, SFractalStack &stack)
@@ -2338,15 +2343,12 @@ struct SStructureFullState
 };
 
 //+------------------------------------------------------------------+
-//| Helper: Get current bar index equivalent (bars since reference)   |
+//| Helper: Get bars between two times                                |
 //+------------------------------------------------------------------+
 int BarsSinceRef(string symbol, ENUM_TIMEFRAMES tf, datetime refTime)
 {
    if(refTime == 0) return 9999;
-   datetime current[];
-   if(CopyTime(symbol, tf, 0, 1, current) < 1) return 9999;
-   int bars = iBars(symbol, tf, refTime, current[0]);
-   return (bars > 0) ? bars : 0;
+   return Bars(symbol, tf, refTime, TimeCurrent());
 }
 
 //+------------------------------------------------------------------+
@@ -2938,23 +2940,25 @@ public:
    CFixedTFEngine* GetEngine(int tfIdx)
    {
       if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES) return NULL;
-      return &m_engines[tfIdx];
+      return GetPointer(m_engines[tfIdx]);
    }
    
-   //--- Get output state
-   SStructureFullState* GetState(int tfIdx)
+   //--- Get output state (access via engine pointer: GetEngine(idx).Out)
+   SStructureFullState GetStateCopy(int tfIdx)
    {
-      if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES) return NULL;
-      return &m_engines[tfIdx].Out;
+      SStructureFullState empty;
+      empty.Reset();
+      if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES) return empty;
+      return m_engines[tfIdx].Out;
    }
    
    //--- Convenience accessors
-   CFixedTFEngine* M1()  { return &m_engines[TF_IDX_M1]; }
-   CFixedTFEngine* M3()  { return &m_engines[TF_IDX_M3]; }
-   CFixedTFEngine* M5()  { return &m_engines[TF_IDX_M5]; }
-   CFixedTFEngine* M15() { return &m_engines[TF_IDX_M15]; }
-   CFixedTFEngine* H1()  { return &m_engines[TF_IDX_H1]; }
-   CFixedTFEngine* H4()  { return &m_engines[TF_IDX_H4]; }
+   CFixedTFEngine* M1()  { return GetPointer(m_engines[TF_IDX_M1]); }
+   CFixedTFEngine* M3()  { return GetPointer(m_engines[TF_IDX_M3]); }
+   CFixedTFEngine* M5()  { return GetPointer(m_engines[TF_IDX_M5]); }
+   CFixedTFEngine* M15() { return GetPointer(m_engines[TF_IDX_M15]); }
+   CFixedTFEngine* H1()  { return GetPointer(m_engines[TF_IDX_H1]); }
+   CFixedTFEngine* H4()  { return GetPointer(m_engines[TF_IDX_H4]); }
    
    //--- Get canonical phase string for a timeframe
    string GetPhaseString(int tfIdx)
@@ -5786,7 +5790,6 @@ void RunPipeline()
                    currentClose, atr);
    
    // Liquidation wave
-   CStructureEngine* structM5 = NULL; // Use fixed-TF structure for BOS
    bool bullBOS_chart = se5.Out.bosSignal == 1;
    bool bearBOS_chart = se5.Out.bosSignal == -1;
    

@@ -136,22 +136,29 @@ enum ENUM_FRZ_STATUS
 //| CONSTANTS                                                         |
 //+------------------------------------------------------------------+
 
-#define MAX_PIVOT_HISTORY     150
-#define MAX_FU_BLOCKS         50
-#define MAX_FRZ_ZONES         50
-#define MAX_WAVE_REGISTRY     50
-#define MAX_DELIVERY_REGISTRY 50
-#define MAX_PRED_OUTCOMES     100
-#define MAX_ENTRY_CYCLES      4
-#define NUM_FIXED_TIMEFRAMES  6    // M1, M3, M5, M15, H1, H4
+// Constants as enums (MQL5 requires integral constants for switch/case and array sizes)
+enum ENUM_CONSTANTS
+{
+   MAX_PIVOT_HISTORY     = 150,
+   MAX_FU_BLOCKS         = 50,
+   MAX_FRZ_ZONES         = 50,
+   MAX_WAVE_REGISTRY     = 50,
+   MAX_DELIVERY_REGISTRY = 50,
+   MAX_PRED_OUTCOMES     = 100,
+   MAX_ENTRY_CYCLES      = 4,
+   NUM_FIXED_TIMEFRAMES  = 6
+};
 
 // Fixed timeframe indices
-#define TF_IDX_M1   0
-#define TF_IDX_M3   1
-#define TF_IDX_M5   2
-#define TF_IDX_M15  3
-#define TF_IDX_H1   4
-#define TF_IDX_H4   5
+enum ENUM_TF_INDEX
+{
+   TF_IDX_M1   = 0,
+   TF_IDX_M3   = 1,
+   TF_IDX_M5   = 2,
+   TF_IDX_M15  = 3,
+   TF_IDX_H1   = 4,
+   TF_IDX_H4   = 5
+};
 
 //+------------------------------------------------------------------+
 //| STRUCTURES                                                        |

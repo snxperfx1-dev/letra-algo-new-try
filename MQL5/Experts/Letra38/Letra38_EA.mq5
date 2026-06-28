@@ -308,7 +308,6 @@ void RunPipeline()
                    currentClose, atr);
    
    // Liquidation wave
-   CStructureEngine* structM5 = NULL; // Use fixed-TF structure for BOS
    bool bullBOS_chart = se5.Out.bosSignal == 1;
    bool bearBOS_chart = se5.Out.bosSignal == -1;
    

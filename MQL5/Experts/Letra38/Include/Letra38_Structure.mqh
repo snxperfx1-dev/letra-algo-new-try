@@ -345,10 +345,10 @@ public:
    }
    
    //--- Get the standard pivot detector
-   CPivotDetector* GetPivotDetector() { return &m_pivotDetector; }
+   CPivotDetector* GetPivotDetector() { return GetPointer(m_pivotDetector); }
    
    //--- Get the structure pivot detector
-   CPivotDetector* GetStructDetector() { return &m_structDetector; }
+   CPivotDetector* GetStructDetector() { return GetPointer(m_structDetector); }
 };
 
 //+------------------------------------------------------------------+
@@ -524,7 +524,7 @@ public:
    {
       if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
          return NULL;
-      return &m_engines[tfIdx];
+      return GetPointer(m_engines[tfIdx]);
    }
    
    //--- Get impulse detector
@@ -532,11 +532,11 @@ public:
    {
       if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES)
          return NULL;
-      return &m_impulses[tfIdx];
+      return GetPointer(m_impulses[tfIdx]);
    }
    
    //--- Get primary (M5) structure
-   CStructureEngine* GetPrimary() { return &m_engines[TF_IDX_M5]; }
+   CStructureEngine* GetPrimary() { return GetPointer(m_engines[TF_IDX_M5]); }
    
    //--- Compute fractal stack alignment from all fixed layers
    void CalcFractalStack(double currentClose, SFractalStack &stack)
@@ -625,15 +625,12 @@ struct SStructureFullState
 };
 
 //+------------------------------------------------------------------+
-//| Helper: Get current bar index equivalent (bars since reference)   |
+//| Helper: Get bars between two times                                |
 //+------------------------------------------------------------------+
 int BarsSinceRef(string symbol, ENUM_TIMEFRAMES tf, datetime refTime)
 {
    if(refTime == 0) return 9999;
-   datetime current[];
-   if(CopyTime(symbol, tf, 0, 1, current) < 1) return 9999;
-   int bars = iBars(symbol, tf, refTime, current[0]);
-   return (bars > 0) ? bars : 0;
+   return Bars(symbol, tf, refTime, TimeCurrent());
 }
 
 #endif // LETRA38_STRUCTURE_MQH

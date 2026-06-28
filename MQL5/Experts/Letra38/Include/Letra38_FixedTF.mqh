@@ -591,23 +591,25 @@ public:
    CFixedTFEngine* GetEngine(int tfIdx)
    {
       if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES) return NULL;
-      return &m_engines[tfIdx];
+      return GetPointer(m_engines[tfIdx]);
    }
    
-   //--- Get output state
-   SStructureFullState* GetState(int tfIdx)
+   //--- Get output state (access via engine pointer: GetEngine(idx).Out)
+   SStructureFullState GetStateCopy(int tfIdx)
    {
-      if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES) return NULL;
-      return &m_engines[tfIdx].Out;
+      SStructureFullState empty;
+      empty.Reset();
+      if(tfIdx < 0 || tfIdx >= NUM_FIXED_TIMEFRAMES) return empty;
+      return m_engines[tfIdx].Out;
    }
    
    //--- Convenience accessors
-   CFixedTFEngine* M1()  { return &m_engines[TF_IDX_M1]; }
-   CFixedTFEngine* M3()  { return &m_engines[TF_IDX_M3]; }
-   CFixedTFEngine* M5()  { return &m_engines[TF_IDX_M5]; }
-   CFixedTFEngine* M15() { return &m_engines[TF_IDX_M15]; }
-   CFixedTFEngine* H1()  { return &m_engines[TF_IDX_H1]; }
-   CFixedTFEngine* H4()  { return &m_engines[TF_IDX_H4]; }
+   CFixedTFEngine* M1()  { return GetPointer(m_engines[TF_IDX_M1]); }
+   CFixedTFEngine* M3()  { return GetPointer(m_engines[TF_IDX_M3]); }
+   CFixedTFEngine* M5()  { return GetPointer(m_engines[TF_IDX_M5]); }
+   CFixedTFEngine* M15() { return GetPointer(m_engines[TF_IDX_M15]); }
+   CFixedTFEngine* H1()  { return GetPointer(m_engines[TF_IDX_H1]); }
+   CFixedTFEngine* H4()  { return GetPointer(m_engines[TF_IDX_H4]); }
    
    //--- Get canonical phase string for a timeframe
    string GetPhaseString(int tfIdx)
