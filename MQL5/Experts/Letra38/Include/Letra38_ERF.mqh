@@ -192,8 +192,12 @@ public:
          (100.0 - residualScore) * InpERFReadyResidW +
          state.confidence * InpERFReadyConfW, 0, 100);
       
-      // Entry gate
-      state.entryGate = !InpERFGateEnabled || (state.tradeReadiness >= InpERFEntryThreshold);
+      // Entry gate - armed when trade readiness meets threshold OR when
+      // resolution is at least partial and dissipation has begun
+      state.entryGate = !InpERFGateEnabled || 
+                        (state.tradeReadiness >= InpERFEntryThreshold) ||
+                        (state.resolutionState >= RES_PARTIALLY_RESOLVED) ||
+                        (state.dissipationProgress >= 25.0 && state.confidence >= 30.0);
    }
 };
 
@@ -316,12 +320,17 @@ public:
    }
    
    //--- Spawn a new wave from the fixed-TF M5 engine direction change
-   bool CheckSpawn(int l0Dir, double l0P4High, double l0P4Low)
+   bool CheckSpawn(int l0Dir, double l0P4High, double l0P4Low, int currentBar)
    {
       justSpawned = false;
       
       // Wave spawn governed by M5 fixed structure
       bool allowSpawn = (l0Dir != 0) && (l0Dir != (int)wave.direction);
+      
+      // COOLDOWN: minimum 10 bars between wave spawns to prevent rapid flipping
+      int barsSinceLastSpawn = currentBar - wave.obBirthBar;
+      if(allowSpawn && wave.direction != WAVE_NEUTRAL && barsSinceLastSpawn < 10)
+         allowSpawn = false;
       
       if(allowSpawn)
       {
@@ -553,18 +562,44 @@ public:
          (grade == "A+" || grade == "A" || grade == "B") :
          (grade == "A+" || grade == "A" || grade == "B" || grade == "C");
       
-      // Belief entry gates (IE1A phase authority)
-      bool beliefEntryLong = (waveDir == 1) &&
-                             (ie1aPhase == PHASE_DEMAND_RETURN) &&
-                             (beliefs.demandReturn > 50) &&
-                             (beliefs.expansion < 60) &&
-                             (beliefs.absorption > 25);
+      // Belief entry gates — MULTI-PHASE EXECUTION
+      // Primary: Demand/Supply Return (highest conviction)
+      // Secondary: Absorption + strong HTF alignment (reversal entry)
+      // Tertiary: Expansion with full stack + impulse (continuation entry)
+      bool primaryLong = (waveDir == 1) &&
+                         (ie1aPhase == PHASE_DEMAND_RETURN) &&
+                         (beliefs.demandReturn > 40);
       
-      bool beliefEntryShort = (waveDir == -1) &&
-                              (ie1aPhase == PHASE_SUPPLY_RETURN) &&
-                              (beliefs.demandReturn > 50) &&
-                              (beliefs.expansion < 60) &&
-                              (beliefs.absorption > 25);
+      bool primaryShort = (waveDir == -1) &&
+                          (ie1aPhase == PHASE_SUPPLY_RETURN) &&
+                          (beliefs.demandReturn > 40);
+      
+      // Secondary: enter on retracement/absorption when structure is strong
+      bool secondaryLong = (waveDir == 1) &&
+                           (ie1aPhase == PHASE_RETRACEMENT || ie1aPhase == PHASE_ABSORPTION ||
+                            ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION) &&
+                           (beliefs.retracement > 40 || beliefs.absorption > 40) &&
+                           htfAligned;
+      
+      bool secondaryShort = (waveDir == -1) &&
+                            (ie1aPhase == PHASE_RETRACEMENT || ie1aPhase == PHASE_ABSORPTION ||
+                             ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION) &&
+                            (beliefs.retracement > 40 || beliefs.absorption > 40) &&
+                            htfAligned;
+      
+      // Tertiary: continuation entry during strong expansion with full alignment
+      bool tertiaryLong = (waveDir == 1) &&
+                          (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_HIGH) &&
+                          (beliefs.expansion > 60) &&
+                          htfAligned && structLongOK;
+      
+      bool tertiaryShort = (waveDir == -1) &&
+                           (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_LOW) &&
+                           (beliefs.expansion > 60) &&
+                           htfAligned && structShortOK;
+      
+      bool beliefEntryLong = primaryLong || secondaryLong || tertiaryLong;
+      bool beliefEntryShort = primaryShort || secondaryShort || tertiaryShort;
       
       // === LONG SIGNAL ===
       longSignal = beliefEntryLong && htfAligned && gradeOK &&

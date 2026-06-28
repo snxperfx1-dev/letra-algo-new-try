@@ -194,7 +194,7 @@ void RunPipeline()
    // ══════════════════════════════════════════════════════════════════
    
    // Check if M5 fixed-TF engine direction differs from current wave
-   g_waveSpawn.CheckSpawn((int)se5.Out.direction, se5.Out.p4High, se5.Out.p4Low);
+   g_waveSpawn.CheckSpawn((int)se5.Out.direction, se5.Out.p4High, se5.Out.p4Low, g_barCount);
    if(g_waveSpawn.justSpawned)
    {
       g_waveSpawn.wave.obBirthBar = g_barCount;
@@ -472,8 +472,9 @@ void RunPipeline()
    }
    
    // === ENTRY LOGIC ===
-   bool canTrade = !g_v72.decision.invalidated &&
-                   (g_v72.decision.action == DOE_LONG || g_v72.decision.action == DOE_SHORT);
+   // Entry fires when the signal engine says GO - V72 provides SL/TP context
+   // but doesn't VETO (only invalidation vetoes)
+   bool canTrade = !g_v72.decision.invalidated;
    
    if(g_entrySignals.longSignal && canTrade && g_v72.decision.action == DOE_LONG)
    {

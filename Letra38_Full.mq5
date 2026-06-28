@@ -4,7 +4,7 @@
 //| Full Recursive Curve Ownership Architecture - 6000+ lines        |
 //+------------------------------------------------------------------+
 #property copyright   "Letra38"
-#property version     "38.00"
+#property version     "38.01"
 #property description "Recursive Curve Ownership Architecture MT5 EA"
 #property strict
 
@@ -955,7 +955,7 @@ input ENUM_TIMEFRAMES InpTF4       = PERIOD_D1;   // Timeframe 4 (MCE HTF)
 input group "=== EXECUTION CONTROLS ==="
 input int      InpBaseLockBars     = 10;     // Base Lock Bars After Entry
 input bool     InpRequireHTFAlign  = false;  // Require HTF Bias Alignment
-input double   InpExecThreshold    = 5.0;    // Net Edge Execution Threshold
+input double   InpExecThreshold    = 2.0;    // Net Edge Execution Threshold
 
 //+------------------------------------------------------------------+
 //| INTELLIGENCE ENGINE                                               |
@@ -999,7 +999,7 @@ input group "=== ENERGY RESOLUTION FRAMEWORK ==="
 input double   InpERFReadyResW     = 0.25;   // ERF: Recursive Completion Weight
 input double   InpERFReadyResidW   = 0.20;   // ERF: Delivered Energy Weight
 input double   InpERFReadyConfW    = 0.15;   // ERF: Confidence Weight
-input double   InpERFEntryThreshold= 45.0;   // ERF: Entry Gate Threshold
+input double   InpERFEntryThreshold= 25.0;   // ERF: Entry Gate Threshold
 input bool     InpERFGateEnabled   = true;   // ERF: Enable Entry Gate
 
 //+------------------------------------------------------------------+
@@ -4132,8 +4132,12 @@ public:
          (100.0 - residualScore) * InpERFReadyResidW +
          state.confidence * InpERFReadyConfW, 0, 100);
       
-      // Entry gate
-      state.entryGate = !InpERFGateEnabled || (state.tradeReadiness >= InpERFEntryThreshold);
+      // Entry gate - armed when trade readiness meets threshold OR when
+      // resolution is at least partial and dissipation has begun
+      state.entryGate = !InpERFGateEnabled || 
+                        (state.tradeReadiness >= InpERFEntryThreshold) ||
+                        (state.resolutionState >= RES_PARTIALLY_RESOLVED) ||
+                        (state.dissipationProgress >= 25.0 && state.confidence >= 30.0);
    }
 };
 
@@ -4256,12 +4260,17 @@ public:
    }
    
    //--- Spawn a new wave from the fixed-TF M5 engine direction change
-   bool CheckSpawn(int l0Dir, double l0P4High, double l0P4Low)
+   bool CheckSpawn(int l0Dir, double l0P4High, double l0P4Low, int currentBar)
    {
       justSpawned = false;
       
       // Wave spawn governed by M5 fixed structure
       bool allowSpawn = (l0Dir != 0) && (l0Dir != (int)wave.direction);
+      
+      // COOLDOWN: minimum 10 bars between wave spawns to prevent rapid flipping
+      int barsSinceLastSpawn = currentBar - wave.obBirthBar;
+      if(allowSpawn && wave.direction != WAVE_NEUTRAL && barsSinceLastSpawn < 10)
+         allowSpawn = false;
       
       if(allowSpawn)
       {
@@ -4493,18 +4502,44 @@ public:
          (grade == "A+" || grade == "A" || grade == "B") :
          (grade == "A+" || grade == "A" || grade == "B" || grade == "C");
       
-      // Belief entry gates (IE1A phase authority)
-      bool beliefEntryLong = (waveDir == 1) &&
-                             (ie1aPhase == PHASE_DEMAND_RETURN) &&
-                             (beliefs.demandReturn > 50) &&
-                             (beliefs.expansion < 60) &&
-                             (beliefs.absorption > 25);
+      // Belief entry gates — MULTI-PHASE EXECUTION
+      // Primary: Demand/Supply Return (highest conviction)
+      // Secondary: Absorption + strong HTF alignment (reversal entry)
+      // Tertiary: Expansion with full stack + impulse (continuation entry)
+      bool primaryLong = (waveDir == 1) &&
+                         (ie1aPhase == PHASE_DEMAND_RETURN) &&
+                         (beliefs.demandReturn > 40);
       
-      bool beliefEntryShort = (waveDir == -1) &&
-                              (ie1aPhase == PHASE_SUPPLY_RETURN) &&
-                              (beliefs.demandReturn > 50) &&
-                              (beliefs.expansion < 60) &&
-                              (beliefs.absorption > 25);
+      bool primaryShort = (waveDir == -1) &&
+                          (ie1aPhase == PHASE_SUPPLY_RETURN) &&
+                          (beliefs.demandReturn > 40);
+      
+      // Secondary: enter on retracement/absorption when structure is strong
+      bool secondaryLong = (waveDir == 1) &&
+                           (ie1aPhase == PHASE_RETRACEMENT || ie1aPhase == PHASE_ABSORPTION ||
+                            ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION) &&
+                           (beliefs.retracement > 40 || beliefs.absorption > 40) &&
+                           htfAligned;
+      
+      bool secondaryShort = (waveDir == -1) &&
+                            (ie1aPhase == PHASE_RETRACEMENT || ie1aPhase == PHASE_ABSORPTION ||
+                             ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION) &&
+                            (beliefs.retracement > 40 || beliefs.absorption > 40) &&
+                            htfAligned;
+      
+      // Tertiary: continuation entry during strong expansion with full alignment
+      bool tertiaryLong = (waveDir == 1) &&
+                          (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_HIGH) &&
+                          (beliefs.expansion > 60) &&
+                          htfAligned && structLongOK;
+      
+      bool tertiaryShort = (waveDir == -1) &&
+                           (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_LOW) &&
+                           (beliefs.expansion > 60) &&
+                           htfAligned && structShortOK;
+      
+      bool beliefEntryLong = primaryLong || secondaryLong || tertiaryLong;
+      bool beliefEntryShort = primaryShort || secondaryShort || tertiaryShort;
       
       // === LONG SIGNAL ===
       longSignal = beliefEntryLong && htfAligned && gradeOK &&
@@ -5676,7 +5711,7 @@ void RunPipeline()
    // ══════════════════════════════════════════════════════════════════
    
    // Check if M5 fixed-TF engine direction differs from current wave
-   g_waveSpawn.CheckSpawn((int)se5.Out.direction, se5.Out.p4High, se5.Out.p4Low);
+   g_waveSpawn.CheckSpawn((int)se5.Out.direction, se5.Out.p4High, se5.Out.p4Low, g_barCount);
    if(g_waveSpawn.justSpawned)
    {
       g_waveSpawn.wave.obBirthBar = g_barCount;
@@ -5954,8 +5989,9 @@ void RunPipeline()
    }
    
    // === ENTRY LOGIC ===
-   bool canTrade = !g_v72.decision.invalidated &&
-                   (g_v72.decision.action == DOE_LONG || g_v72.decision.action == DOE_SHORT);
+   // Entry fires when the signal engine says GO - V72 provides SL/TP context
+   // but doesn't VETO (only invalidation vetoes)
+   bool canTrade = !g_v72.decision.invalidated;
    
    if(g_entrySignals.longSignal && canTrade && g_v72.decision.action == DOE_LONG)
    {

@@ -83,7 +83,7 @@ input ENUM_TIMEFRAMES InpTF4       = PERIOD_D1;   // Timeframe 4 (MCE HTF)
 input group "=== EXECUTION CONTROLS ==="
 input int      InpBaseLockBars     = 10;     // Base Lock Bars After Entry
 input bool     InpRequireHTFAlign  = false;  // Require HTF Bias Alignment
-input double   InpExecThreshold    = 5.0;    // Net Edge Execution Threshold
+input double   InpExecThreshold    = 2.0;    // Net Edge Execution Threshold
 
 //+------------------------------------------------------------------+
 //| INTELLIGENCE ENGINE                                               |
@@ -127,7 +127,7 @@ input group "=== ENERGY RESOLUTION FRAMEWORK ==="
 input double   InpERFReadyResW     = 0.25;   // ERF: Recursive Completion Weight
 input double   InpERFReadyResidW   = 0.20;   // ERF: Delivered Energy Weight
 input double   InpERFReadyConfW    = 0.15;   // ERF: Confidence Weight
-input double   InpERFEntryThreshold= 45.0;   // ERF: Entry Gate Threshold
+input double   InpERFEntryThreshold= 25.0;   // ERF: Entry Gate Threshold
 input bool     InpERFGateEnabled   = true;   // ERF: Enable Entry Gate
 
 //+------------------------------------------------------------------+
