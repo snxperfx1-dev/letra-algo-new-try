@@ -568,52 +568,52 @@ public:
       // Tertiary: Expansion with full stack + impulse (continuation entry)
       bool primaryLong = (waveDir == 1) &&
                          (ie1aPhase == PHASE_DEMAND_RETURN) &&
-                         (beliefs.demandReturn > 40);
+                         (beliefs.demandReturn > 30);
       
       bool primaryShort = (waveDir == -1) &&
                           (ie1aPhase == PHASE_SUPPLY_RETURN) &&
-                          (beliefs.demandReturn > 40);
+                          (beliefs.demandReturn > 30);
       
       // Secondary: enter on retracement/absorption when structure is strong
       bool secondaryLong = (waveDir == 1) &&
                            (ie1aPhase == PHASE_RETRACEMENT || ie1aPhase == PHASE_ABSORPTION ||
-                            ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION) &&
-                           (beliefs.retracement > 40 || beliefs.absorption > 40) &&
-                           htfAligned;
+                            ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION ||
+                            ie1aPhase == PHASE_EXPANSION_PRECONV || ie1aPhase == PHASE_EXPANSION_INDUCTION) &&
+                           (beliefs.retracement > 25 || beliefs.absorption > 25 || beliefs.convexity > 30);
       
       bool secondaryShort = (waveDir == -1) &&
                             (ie1aPhase == PHASE_RETRACEMENT || ie1aPhase == PHASE_ABSORPTION ||
-                             ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION) &&
-                            (beliefs.retracement > 40 || beliefs.absorption > 40) &&
-                            htfAligned;
+                             ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION ||
+                             ie1aPhase == PHASE_EXPANSION_PRECONV || ie1aPhase == PHASE_EXPANSION_INDUCTION) &&
+                            (beliefs.retracement > 25 || beliefs.absorption > 25 || beliefs.convexity > 30);
       
-      // Tertiary: continuation entry during strong expansion with full alignment
+      // Tertiary: continuation entry during expansion with alignment
       bool tertiaryLong = (waveDir == 1) &&
-                          (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_HIGH) &&
-                          (beliefs.expansion > 60) &&
-                          htfAligned && structLongOK;
+                          (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_HIGH ||
+                           ie1aPhase == PHASE_EXPANSION_LIQUIDITY) &&
+                          (beliefs.expansion > 30);
       
       bool tertiaryShort = (waveDir == -1) &&
-                           (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_LOW) &&
-                           (beliefs.expansion > 60) &&
-                           htfAligned && structShortOK;
+                           (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_LOW ||
+                            ie1aPhase == PHASE_EXPANSION_LIQUIDITY) &&
+                           (beliefs.expansion > 30);
       
       bool beliefEntryLong = primaryLong || secondaryLong || tertiaryLong;
       bool beliefEntryShort = primaryShort || secondaryShort || tertiaryShort;
       
       // === LONG SIGNAL ===
-      longSignal = beliefEntryLong && htfAligned && gradeOK &&
+      // Core gates only: belief phase + grade + edge + ERF gate + not locked
+      // HTF/structure/liq quality handled by V72 TQE scoring (not hard gates)
+      longSignal = beliefEntryLong && gradeOK &&
                    !signalLocked && !longLocked &&
-                   edgePassesFilter && preConvOK && inducOK &&
-                   structLongOK && liqSweepOK && obFresh && htfLongOK &&
-                   erfEntryGate;
+                   edgePassesFilter && erfEntryGate &&
+                   obFresh;
       
       // === SHORT SIGNAL ===
-      shortSignal = beliefEntryShort && htfAligned && gradeOK &&
+      shortSignal = beliefEntryShort && gradeOK &&
                     !signalLocked && !shortLocked &&
-                    edgePassesFilter && preConvOK && inducOK &&
-                    structShortOK && liqSweepOK && obFresh && htfShortOK &&
-                    erfEntryGate;
+                    edgePassesFilter && erfEntryGate &&
+                    obFresh;
       
       // Update lock state
       if(longSignal)

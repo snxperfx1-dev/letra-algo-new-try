@@ -47,7 +47,7 @@ input int      InpOBMaxBars        = 50;     // OB Max Valid Bars
 input group "=== MARKET STRUCTURE ==="
 input bool     InpUseStrictStruct  = true;   // Use Strict Structure
 input int      InpStructLen        = 10;     // Structure Pivot Length
-input bool     InpRequireStruct    = true;   // Require Structure Confirm
+input bool     InpRequireStruct    = false;  // Require Structure Confirm
 input double   InpChochBufferATR   = 0.75;   // Direction CHoCH Buffer (ATR)
 
 //+------------------------------------------------------------------+
@@ -56,8 +56,8 @@ input double   InpChochBufferATR   = 0.75;   // Direction CHoCH Buffer (ATR)
 input group "=== INDUCEMENT ENGINE ==="
 input int      InpInducLookback    = 80;     // Inducement Lookback Bars
 input double   InpInducZoneWidth   = 0.25;   // Inducement Zone Half-Width (ATR)
-input bool     InpRequirePreConv   = true;   // Require Pre-Convexity Evidence
-input bool     InpRequireInduction = true;   // Require Induction Evidence
+input bool     InpRequirePreConv   = false;  // Require Pre-Convexity Evidence
+input bool     InpRequireInduction = false;  // Require Induction Evidence
 
 //+------------------------------------------------------------------+
 //| LIQUIDITY ENGINE                                                  |
@@ -65,7 +65,7 @@ input bool     InpRequireInduction = true;   // Require Induction Evidence
 input group "=== LIQUIDITY ENGINE ==="
 input double   InpLiqRadius        = 0.25;   // Liquidity Radius (x ATR)
 input double   InpLiqAgDecay       = 0.95;   // Age Decay Factor
-input bool     InpRequireLiqSweep  = true;   // Require Liquidity Sweep
+input bool     InpRequireLiqSweep  = false;  // Require Liquidity Sweep
 input int      InpLiqSweepLookback = 10;     // Sweep Lookback Bars
 
 //+------------------------------------------------------------------+

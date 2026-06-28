@@ -646,15 +646,14 @@ public:
                             (htfAlign == waveDir && waveDir != 0 ? 1.5 : 0.0) +
                             (dirTF1 == dirTF2 && dirTF1 != 0 ? 1.0 : 0.0);
       
-      double confDecrease = (transition && !succeeded ? 2.0 : 0.0) +
-                            (obs.physicsDiff > 60 ? 2.0 : 0.0) +
-                            (htfAlign != waveDir && waveDir != 0 ? 1.5 : 0.0) +
-                            (dirTF1 != dirTF2 && dirTF1 != 0 && dirTF2 != 0 ? 1.0 : 0.0);
+      double confDecrease = (transition && !succeeded ? 1.5 : 0.0) +
+                            (obs.physicsDiff > 70 ? 1.0 : 0.0) +
+                            (htfAlign != waveDir && waveDir != 0 && htfAlign != 0 ? 1.0 : 0.0);
       
       modelConfidence = Clamp(
          modelConfidence + confIncrease - confDecrease -
          InpConfDecayRate * (modelConfidence - 50.0),
-         10, 100);
+         30, 100);
       
       // === WAVE DEVIATION (12H) ===
       double idealExp = (hypFamily == HYP_EXPANSION) ? 0.85 : 0.30;

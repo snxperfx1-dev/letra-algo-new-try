@@ -4,7 +4,7 @@
 //| Full Recursive Curve Ownership Architecture - 6000+ lines        |
 //+------------------------------------------------------------------+
 #property copyright   "Letra38"
-#property version     "38.01"
+#property version     "38.02"
 #property description "Recursive Curve Ownership Architecture MT5 EA"
 #property strict
 
@@ -919,7 +919,7 @@ input int      InpOBMaxBars        = 50;     // OB Max Valid Bars
 input group "=== MARKET STRUCTURE ==="
 input bool     InpUseStrictStruct  = true;   // Use Strict Structure
 input int      InpStructLen        = 10;     // Structure Pivot Length
-input bool     InpRequireStruct    = true;   // Require Structure Confirm
+input bool     InpRequireStruct    = false;  // Require Structure Confirm
 input double   InpChochBufferATR   = 0.75;   // Direction CHoCH Buffer (ATR)
 
 //+------------------------------------------------------------------+
@@ -928,8 +928,8 @@ input double   InpChochBufferATR   = 0.75;   // Direction CHoCH Buffer (ATR)
 input group "=== INDUCEMENT ENGINE ==="
 input int      InpInducLookback    = 80;     // Inducement Lookback Bars
 input double   InpInducZoneWidth   = 0.25;   // Inducement Zone Half-Width (ATR)
-input bool     InpRequirePreConv   = true;   // Require Pre-Convexity Evidence
-input bool     InpRequireInduction = true;   // Require Induction Evidence
+input bool     InpRequirePreConv   = false;  // Require Pre-Convexity Evidence
+input bool     InpRequireInduction = false;  // Require Induction Evidence
 
 //+------------------------------------------------------------------+
 //| LIQUIDITY ENGINE                                                  |
@@ -937,7 +937,7 @@ input bool     InpRequireInduction = true;   // Require Induction Evidence
 input group "=== LIQUIDITY ENGINE ==="
 input double   InpLiqRadius        = 0.25;   // Liquidity Radius (x ATR)
 input double   InpLiqAgDecay       = 0.95;   // Age Decay Factor
-input bool     InpRequireLiqSweep  = true;   // Require Liquidity Sweep
+input bool     InpRequireLiqSweep  = false;  // Require Liquidity Sweep
 input int      InpLiqSweepLookback = 10;     // Sweep Lookback Bars
 
 //+------------------------------------------------------------------+
@@ -3755,15 +3755,14 @@ public:
                             (htfAlign == waveDir && waveDir != 0 ? 1.5 : 0.0) +
                             (dirTF1 == dirTF2 && dirTF1 != 0 ? 1.0 : 0.0);
       
-      double confDecrease = (transition && !succeeded ? 2.0 : 0.0) +
-                            (obs.physicsDiff > 60 ? 2.0 : 0.0) +
-                            (htfAlign != waveDir && waveDir != 0 ? 1.5 : 0.0) +
-                            (dirTF1 != dirTF2 && dirTF1 != 0 && dirTF2 != 0 ? 1.0 : 0.0);
+      double confDecrease = (transition && !succeeded ? 1.5 : 0.0) +
+                            (obs.physicsDiff > 70 ? 1.0 : 0.0) +
+                            (htfAlign != waveDir && waveDir != 0 && htfAlign != 0 ? 1.0 : 0.0);
       
       modelConfidence = Clamp(
          modelConfidence + confIncrease - confDecrease -
          InpConfDecayRate * (modelConfidence - 50.0),
-         10, 100);
+         30, 100);
       
       // === WAVE DEVIATION (12H) ===
       double idealExp = (hypFamily == HYP_EXPANSION) ? 0.85 : 0.30;
@@ -4508,52 +4507,52 @@ public:
       // Tertiary: Expansion with full stack + impulse (continuation entry)
       bool primaryLong = (waveDir == 1) &&
                          (ie1aPhase == PHASE_DEMAND_RETURN) &&
-                         (beliefs.demandReturn > 40);
+                         (beliefs.demandReturn > 30);
       
       bool primaryShort = (waveDir == -1) &&
                           (ie1aPhase == PHASE_SUPPLY_RETURN) &&
-                          (beliefs.demandReturn > 40);
+                          (beliefs.demandReturn > 30);
       
       // Secondary: enter on retracement/absorption when structure is strong
       bool secondaryLong = (waveDir == 1) &&
                            (ie1aPhase == PHASE_RETRACEMENT || ie1aPhase == PHASE_ABSORPTION ||
-                            ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION) &&
-                           (beliefs.retracement > 40 || beliefs.absorption > 40) &&
-                           htfAligned;
+                            ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION ||
+                            ie1aPhase == PHASE_EXPANSION_PRECONV || ie1aPhase == PHASE_EXPANSION_INDUCTION) &&
+                           (beliefs.retracement > 25 || beliefs.absorption > 25 || beliefs.convexity > 30);
       
       bool secondaryShort = (waveDir == -1) &&
                             (ie1aPhase == PHASE_RETRACEMENT || ie1aPhase == PHASE_ABSORPTION ||
-                             ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION) &&
-                            (beliefs.retracement > 40 || beliefs.absorption > 40) &&
-                            htfAligned;
+                             ie1aPhase == PHASE_RETRACEMENT_PRECONV || ie1aPhase == PHASE_RETRACEMENT_INDUCTION ||
+                             ie1aPhase == PHASE_EXPANSION_PRECONV || ie1aPhase == PHASE_EXPANSION_INDUCTION) &&
+                            (beliefs.retracement > 25 || beliefs.absorption > 25 || beliefs.convexity > 30);
       
-      // Tertiary: continuation entry during strong expansion with full alignment
+      // Tertiary: continuation entry during expansion with alignment
       bool tertiaryLong = (waveDir == 1) &&
-                          (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_HIGH) &&
-                          (beliefs.expansion > 60) &&
-                          htfAligned && structLongOK;
+                          (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_HIGH ||
+                           ie1aPhase == PHASE_EXPANSION_LIQUIDITY) &&
+                          (beliefs.expansion > 30);
       
       bool tertiaryShort = (waveDir == -1) &&
-                           (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_LOW) &&
-                           (beliefs.expansion > 60) &&
-                           htfAligned && structShortOK;
+                           (ie1aPhase == PHASE_EXPANSION || ie1aPhase == PHASE_NEW_LOW ||
+                            ie1aPhase == PHASE_EXPANSION_LIQUIDITY) &&
+                           (beliefs.expansion > 30);
       
       bool beliefEntryLong = primaryLong || secondaryLong || tertiaryLong;
       bool beliefEntryShort = primaryShort || secondaryShort || tertiaryShort;
       
       // === LONG SIGNAL ===
-      longSignal = beliefEntryLong && htfAligned && gradeOK &&
+      // Core gates only: belief phase + grade + edge + ERF gate + not locked
+      // HTF/structure/liq quality handled by V72 TQE scoring (not hard gates)
+      longSignal = beliefEntryLong && gradeOK &&
                    !signalLocked && !longLocked &&
-                   edgePassesFilter && preConvOK && inducOK &&
-                   structLongOK && liqSweepOK && obFresh && htfLongOK &&
-                   erfEntryGate;
+                   edgePassesFilter && erfEntryGate &&
+                   obFresh;
       
       // === SHORT SIGNAL ===
-      shortSignal = beliefEntryShort && htfAligned && gradeOK &&
+      shortSignal = beliefEntryShort && gradeOK &&
                     !signalLocked && !shortLocked &&
-                    edgePassesFilter && preConvOK && inducOK &&
-                    structShortOK && liqSweepOK && obFresh && htfShortOK &&
-                    erfEntryGate;
+                    edgePassesFilter && erfEntryGate &&
+                    obFresh;
       
       // Update lock state
       if(longSignal)
