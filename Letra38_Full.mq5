@@ -2213,7 +2213,7 @@ public:
    }
    
    //--- Update all timeframes
-   bool UpdateAll(double atrByTF[])
+   bool UpdateAll(double &atrByTF[])
    {
       bool allOk = true;
       for(int i = 0; i < NUM_FIXED_TIMEFRAMES; i++)
